@@ -1,0 +1,2709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Getting Over It: The Ascent</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top HUD */
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 12;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      background: rgba(12, 18, 30, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.55);
+    }
+
+    .stat-value.highlight {
+      color: #fbbf24;
+    }
+
+    .stat-value.checkpoint {
+      color: #38bdf8;
+    }
+
+    .controls-group {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-hud {
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .btn-hud:hover {
+      background: rgba(51, 65, 85, 0.96);
+      border-color: rgba(251, 191, 36, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .btn-hud:active {
+      transform: translateY(1px);
+    }
+
+    .btn-hud.active-pill {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+    }
+
+    /* Keyboard Key Hint Strip */
+    #kb-hint-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      background: rgba(12, 18, 30, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #fbbf24;
+    }
+
+    /* Snarky Narrator Caption Box */
+    #narrator-container {
+      position: absolute;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 680px);
+      pointer-events: none;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #narrator-container.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #narrator-container.hidden-down {
+      opacity: 0;
+      transform: translateX(-50%) translateY(16px);
+    }
+
+    .narrator-card {
+      background: linear-gradient(135deg, rgba(13, 19, 33, 0.94), rgba(28, 25, 44, 0.94));
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      border-left: 4px solid #fbbf24;
+      border-radius: 12px;
+      padding: 14px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+
+    .narrator-quote {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(13.5px, 2.1vw, 17px);
+      line-height: 1.5;
+      color: #fef3c7;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .narrator-author {
+      margin-top: 5px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #fbbf24;
+      opacity: 0.88;
+      font-weight: 800;
+    }
+
+    /* Start / Victory Modal Overlay */
+    #modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 10, 18, 0.8);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 18px;
+      transition: opacity 0.35s ease;
+    }
+
+    #modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      max-width: 520px;
+      width: 100%;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 25px 65px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-family: 'Cinzel', serif;
+      font-size: 30px;
+      font-weight: 900;
+      color: #f8fafc;
+      margin-bottom: 8px;
+      line-height: 1.15;
+    }
+
+    .modal-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+
+    .controls-guide {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 13px 15px;
+      margin-bottom: 20px;
+      text-align: left;
+      font-size: 12.5px;
+      color: #94a3b8;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .controls-guide strong {
+      color: #f8fafc;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #0f172a;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 24px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(245, 158, 11, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(245, 158, 11, 0.5);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    /* Altitude Progress Bar on Right Edge */
+    #altitude-track {
+      position: absolute;
+      right: 14px;
+      top: 52%;
+      transform: translateY(-50%);
+      height: 46vh;
+      width: 9px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    #altitude-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      background: linear-gradient(to top, #38bdf8, #fbbf24, #f43f5e);
+      border-radius: 999px;
+      transition: height 0.1s linear;
+    }
+
+    #altitude-best-marker {
+      position: absolute;
+      left: -4px;
+      right: -4px;
+      height: 3px;
+      background: #fbbf24;
+      box-shadow: 0 0 8px #fbbf24;
+      bottom: 0%;
+      border-radius: 2px;
+    }
+
+    @media (max-width: 760px) {
+      .hud-panel {
+        padding: 8px 10px;
+      }
+      .stat-row {
+        gap: 10px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      #kb-hint-bar {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud">
+      <div class="hud-panel">
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Altitude</span>
+            <span class="stat-value" id="hud-height">0.0 m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Best</span>
+            <span class="stat-value highlight" id="hud-best">0.0 m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Campfire</span>
+            <span class="stat-value checkpoint" id="hud-camp">0m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span class="stat-value" id="hud-time">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-panel controls-group">
+        <button class="btn-hud active-pill" id="btn-control" title="Switch Mouse / Keyboard Control Mode">
+          <span id="ctrl-icon">🖱️</span>
+          <span id="ctrl-text">Hybrid: Mouse + KB</span>
+        </button>
+        <button class="btn-hud" id="btn-theme" title="Cycle Time of Day">
+          <span id="theme-icon">🌅</span>
+          <span id="theme-text">Sky: Auto</span>
+        </button>
+        <button class="btn-hud" id="btn-weather" title="Cycle Weather">
+          <span id="weather-icon">🍃</span>
+          <span id="weather-text">Weather: Auto</span>
+        </button>
+        <button class="btn-hud" id="btn-zoom" title="Toggle Camera Zoom">
+          <span>🔍</span>
+          <span id="zoom-text">1.0x</span>
+        </button>
+        <button class="btn-hud" id="btn-warp" title="Warp to Last Lit Campfire">
+          <span>🔥</span>
+          <span>Camp</span>
+        </button>
+        <button class="btn-hud" id="btn-mute" title="Toggle Sound">
+          <span id="mute-icon">🔊</span>
+        </button>
+        <button class="btn-hud" id="btn-reset" title="Restart From Bottom">
+          <span>↺</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Left Keyboard Shortcut Guide -->
+    <div id="kb-hint-bar">
+      <span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Swing Hammer</span>
+      <span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> Reach / Pull</span>
+      <span><kbd>Space</kbd> Pogo Thrust</span>
+      <span><kbd>C</kbd> Campfire Warp</span>
+    </div>
+
+    <!-- Altitude Vertical Gauge -->
+    <div id="altitude-track">
+      <div id="altitude-fill"></div>
+      <div id="altitude-best-marker" title="Personal Best"></div>
+    </div>
+
+    <!-- Narrator Voiceover Caption -->
+    <div id="narrator-container" class="hidden-down">
+      <div class="narrator-card">
+        <div class="narrator-quote" id="narrator-text">
+          "There is no feeling more intense than starting over."
+        </div>
+        <div class="narrator-author" id="narrator-sub">The Narrator</div>
+      </div>
+    </div>
+
+    <!-- Start / End Modal -->
+    <div id="modal-overlay">
+      <div class="modal-card" id="modal-content">
+        <div class="modal-badge" id="modal-badge">Illustrated Physics Ascent</div>
+        <h1 class="modal-title" id="modal-title">Getting Over It: The Ascent</h1>
+        <p class="modal-desc" id="modal-desc">
+          Trapped in a cast-iron cauldron with a heavy Yosemite sledgehammer. Scale granite cliffs, rusted scaffolding, slippery orange slides, and glacial ice spires to ring the Summit Bell at 220m.
+        </p>
+        <div class="controls-guide" id="modal-guide">
+          <div>🖱️ <strong>Mouse / Touch:</strong> Aim anywhere to swing the hammer; pull down on ledges or pogo off the ground.</div>
+          <div>⌨️ <strong>Keyboard Mode:</strong> Use <strong>A/D</strong> or <strong>←/→</strong> to swing, <strong>W/S</strong> or <strong>↑/↓</strong> to extend/pull, and <strong>Space</strong> for a Pogo Thrust!</div>
+          <div>🔥 <strong>Interactive World:</strong> Smash wooden crates, hook onto swinging crane chains, ride thermal updrafts, and light checkpoint campfires.</div>
+        </div>
+        <button class="btn-primary" id="btn-start">Begin the Ascent</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * GETTING OVER IT: THE ASCENT (POLISHED ILLUSTRATED EDITION)
+     * - Layered parallax mountains, pine forests, granite boulders with cracks & roots,
+     *   riveted steel girders, scaffolding, curved orange pipes, and icicle spires
+     * - Hybrid Mouse/Touch + Keyboard Controls (with Pogo Thrust)
+     * - Day / Golden Dusk / Starry Aurora Night & Weather Themes (Clear, Snow, Wind/Embers)
+     * - Interactive Props: Breakable Crates, Swinging Crane Hooks, Checkpoint Campfires,
+     *   Thermal Wind Updrafts, and the Summit Golden Bell
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. SYNTHESIZED WEB AUDIO SOUND ENGINE
+    // ----------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.lastClangTime = 0;
+        this.lastScrapeTime = 0;
+        this.lastWhooshTime = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playClang(intensity = 0.7, material = 'rock') {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastClangTime < 0.05) return;
+        this.lastClangTime = now;
+
+        const gainVal = Math.min(0.45, Math.max(0.05, intensity * 0.42));
+
+        if (material === 'bell' || material === 'gold') {
+          this.playBellChime();
+          return;
+        }
+
+        const freqs =
+          material === 'metal' ? [540, 1210, 2420] :
+          material === 'ice'   ? [940, 1890, 3320] :
+          material === 'wood'  ? [190, 360, 620] :
+          material === 'slide' ? [340, 520, 780] :
+                                 [280, 710, 1420];
+
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = idx === 0 ? 'triangle' : 'sine';
+          const jitter = 0.94 + Math.random() * 0.12;
+          osc.frequency.setValueAtTime(f * jitter, now);
+          osc.frequency.exponentialRampToValueAtTime(f * jitter * 0.62, now + 0.18 + idx * 0.05);
+
+          gain.gain.setValueAtTime(gainVal / (idx + 1), now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22 + idx * 0.06);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        });
+
+        this.playNoiseBurst(0.035, gainVal * 0.65, material === 'wood' ? 900 : 1900);
+      }
+
+      playCrateSmash() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.playNoiseBurst(0.18, 0.35, 650);
+        [150, 110, 85].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now + i * 0.025);
+          osc.frequency.exponentialRampToValueAtTime(40, now + i * 0.025 + 0.14);
+          gain.gain.setValueAtTime(0.22, now + i * 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.025 + 0.15);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.025);
+          osc.stop(now + i * 0.025 + 0.16);
+        });
+      }
+
+      playBellChime() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const partials = [523.25, 1046.5, 1567.98, 2093.0];
+        partials.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.25 / (i + 1), now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8 - i * 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 1.85);
+        });
+      }
+
+      playCauldronThud(speed) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastScrapeTime < 0.08) return;
+        this.lastScrapeTime = now;
+
+        const intensity = Math.min(1, speed / 750);
+        if (intensity < 0.08) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(118 + Math.random() * 22, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+
+        gain.gain.setValueAtTime(intensity * 0.34, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+
+      playWhoosh(angularSpeed) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastWhooshTime < 0.18) return;
+        this.lastWhooshTime = now;
+
+        const vol = Math.min(0.16, (angularSpeed - 8) * 0.015);
+        if (vol <= 0.01) return;
+
+        this.playNoiseBurst(0.14, vol, 420);
+      }
+
+      playFallStinger() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(220, now);
+        osc1.frequency.exponentialRampToValueAtTime(55, now + 1.1);
+        osc2.frequency.setValueAtTime(217, now);
+        osc2.frequency.exponentialRampToValueAtTime(53, now + 1.1);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(600, now);
+        filter.frequency.exponentialRampToValueAtTime(140, now + 1.1);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.25);
+        osc2.stop(now + 1.25);
+      }
+
+      playMilestone() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.12, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.5);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.55);
+        });
+      }
+
+      playNoiseBurst(duration, volume, filterFreq) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(filterFreq, now);
+        filter.Q.setValueAtTime(1.5, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 2. SNARKY PHILOSOPHICAL NARRATOR SYSTEM
+    // ----------------------------------------------------------------------------
+    class NarratorSystem {
+      constructor() {
+        this.container = document.getElementById('narrator-container');
+        this.textEl = document.getElementById('narrator-text');
+        this.subEl = document.getElementById('narrator-sub');
+        this.hideTimer = null;
+        this.lastQuoteTime = 0;
+        this.triggeredMilestones = new Set();
+
+        this.fallQuotes = [
+          "There is no feeling more intense than starting over. If you've deleted your homework the day before it was due, as I have, you know what I mean.",
+          "To live is to suffer, to survive is to find some meaning in the suffering. Mostly, the meaning is gravity.",
+          "Notice how effortlessly you descended. Gravity never takes a day off, even when your ambition does.",
+          "A single slip of the wrist, and twenty minutes of hubris evaporates into kinetic energy.",
+          "I built this mountain specifically to test the tensile strength of your patience.",
+          "Down you go. Don't worry, the moss at the bottom missed your company.",
+          "The glossy orange slide was not placed there by accident. Nothing here is an accident.",
+          "Failure is simply the opportunity to begin again, this time with slightly trembling hands."
+        ];
+
+        this.milestoneQuotes = {
+          18:  "Eighteen meters. You've mastered the art of hitting mossy granite with a stick. Your ancestors would be mildly impressed.",
+          38:  "The Ironworks & Scaffolding. Riveted rust, timber crates, and bad decisions stacked toward the clouds.",
+          74:  "Seventy-four meters up. Hook onto the crane chains if you dare—just mind the pendulum.",
+          105: "The Orange Conduit. Smooth, curved, and entirely indifferent to your grip.",
+          135: "The Devil's Chimney. Narrow granite walls where patience beats brute force.",
+          165: "The Glacial Spires. Frost-covered pinnacles where one careless swing sends you tumbling.",
+          198: "Standing on the crystalline ridge above the aurora. The golden bell awaits just ahead."
+        };
+      }
+
+      speak(quote, subtitle = "Bennett's Echo", duration = 6400, force = false) {
+        const now = performance.now();
+        if (!force && now - this.lastQuoteTime < 5200) return;
+        this.lastQuoteTime = now;
+
+        this.textEl.textContent = `"${quote}"`;
+        this.subEl.textContent = subtitle;
+
+        this.container.classList.remove('hidden-down');
+        this.container.classList.add('visible');
+
+        clearTimeout(this.hideTimer);
+        this.hideTimer = setTimeout(() => {
+          this.container.classList.remove('visible');
+          this.container.classList.add('hidden-down');
+        }, duration);
+      }
+
+      onFall(metersLost) {
+        const quote = this.fallQuotes[Math.floor(Math.random() * this.fallQuotes.length)];
+        this.speak(quote, `Lost ${metersLost.toFixed(1)}m of Progress`, 7000, true);
+      }
+
+      checkMilestone(meters) {
+        const thresholds = Object.keys(this.milestoneQuotes).map(Number).sort((a, b) => a - b);
+        for (const m of thresholds) {
+          if (meters >= m && !this.triggeredMilestones.has(m)) {
+            this.triggeredMilestones.add(m);
+            this.speak(this.milestoneQuotes[m], `Altitude Milestone: ${m}m`, 7000, true);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      reset() {
+        this.triggeredMilestones.clear();
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. MOUNTAIN LEVEL, INTERACTIVE PROPS & OBSTACLE ARCHITECTURE
+    // ----------------------------------------------------------------------------
+    const PIXELS_PER_METER = 42;
+    const SUMMIT_Y = -9240; // 220 meters
+
+    function createLevelData() {
+      const blocks = [];
+      const crates = [];
+      const hooks = [];
+      const campfires = [];
+      const updrafts = [];
+
+      const addBox = (x, y, w, h, angleDeg = 0, material = 'rock', decor = null) => {
+        blocks.push({
+          x,
+          y,
+          w,
+          h,
+          angle: (angleDeg * Math.PI) / 180,
+          material,
+          decor,
+          seed: Math.abs(Math.sin(x * 12.9898 + y * 78.233)) * 1000
+        });
+      };
+
+      const addCrate = (x, y, size = 44) => {
+        crates.push({
+          x,
+          y,
+          size,
+          hp: 2,
+          broken: false,
+          hitCooldown: 0
+        });
+      };
+
+      const addHook = (anchorX, anchorY, ropeLen = 155, phase = 0) => {
+        hooks.push({
+          anchorX,
+          anchorY,
+          ropeLen,
+          angle: Math.sin(phase) * 0.25,
+          angVel: 0,
+          phase,
+          bobX: anchorX,
+          bobY: anchorY + ropeLen
+        });
+      };
+
+      const addCampfire = (x, y, labelMeters) => {
+        campfires.push({
+          x,
+          y,
+          meters: labelMeters,
+          lit: labelMeters === 0
+        });
+      };
+
+      const addUpdraft = (x, y, w, h, force = 820) => {
+        updrafts.push({ x, y, w, h, force });
+      };
+
+      // --- ZONE 0: STARTING PINE VALLEY & MOSSY BOULDER GARDEN (0m to 35m) ---
+      addBox(0, 120, 2600, 240, 0, 'rock', 'grass');
+      addBox(-950, -4500, 200, 9600, 0, 'rock');
+      addBox(1150, -4500, 200, 9600, 0, 'rock');
+
+      addCampfire(-95, 0, 0);
+
+      // Stepped mossy granite boulders with roots
+      addBox(-230, -55, 175, 115, -7, 'rock', 'moss');
+      addBox(-460, -145, 220, 145, 11, 'rock', 'moss');
+      addCrate(-460, -245, 42);
+      addBox(-130, -245, 165, 80, -5, 'wood');
+      addBox(175, -340, 210, 105, 6, 'rock', 'moss');
+      addBox(430, -455, 230, 130, -9, 'rock', 'moss');
+
+      // Overhanging boulder & first campfire checkpoint (~18m)
+      addBox(115, -600, 245, 90, 7, 'rock', 'moss');
+      addBox(-195, -745, 215, 100, -12, 'rock', 'moss');
+      addCampfire(-195, -798, 18);
+
+      addBox(-490, -890, 235, 115, 6, 'rock', 'moss');
+      addCrate(-470, -975, 44);
+      addBox(-155, -1045, 195, 72, -4, 'wood');
+      addBox(185, -1195, 245, 95, 9, 'rock', 'moss');
+
+      // --- ZONE 1: RIVETED IRONWORKS, SCAFFOLDING & CRANE HOOKS (35m to 85m) ---
+      addCampfire(185, -1245, 29);
+
+      addBox(490, -1380, 285, 44, -6, 'metal', 'truss');
+      addBox(160, -1550, 265, 42, 7, 'metal', 'truss');
+      addCrate(140, -1595, 42);
+      addBox(-210, -1720, 310, 46, -5, 'metal', 'truss');
+
+      // Scaffolding tower with wooden platforms & crates
+      addBox(-520, -1930, 52, 340, 0, 'metal', 'scaffold');
+      addBox(-330, -2070, 230, 52, 0, 'rock', 'moss');
+      addCrate(-350, -2120, 44);
+      addCrate(-300, -2120, 40);
+
+      // Swinging crane hook over the gap!
+      addHook(-40, -2520, 185, 0.4);
+      addBox(220, -2250, 220, 42, -8, 'metal', 'truss');
+
+      // TREACHEROUS GLOSSY ORANGE CURVED PIPES / SLIDES
+      addBox(460, -2480, 410, 38, 32, 'slide', 'pipe');
+      addBox(720, -2315, 185, 38, 20, 'slide', 'pipe');
+
+      // Precision beams above the orange slide + Campfire (~62m)
+      addBox(90, -2610, 185, 40, 0, 'metal', 'truss');
+      addCampfire(90, -2632, 62);
+
+      addBox(-240, -2780, 195, 40, -7, 'metal', 'truss');
+      addHook(-440, -3140, 175, 1.8);
+      addBox(-570, -2960, 215, 46, 9, 'wood');
+      addBox(-220, -3140, 245, 44, -4, 'metal', 'truss');
+
+      // --- ZONE 2: THE DEVIL'S CHIMNEY & THERMAL UPDRAFTS (85m to 135m) ---
+      addBox(125, -3360, 225, 72, 6, 'rock', 'moss');
+      addBox(385, -3580, 110, 380, 0, 'rock');
+      addBox(65, -3720, 100, 360, 0, 'rock');
+      addBox(385, -4020, 110, 340, 0, 'rock');
+      addBox(45, -4180, 110, 320, 0, 'rock');
+
+      // Thermal updraft wind tunnel to help launch out of chimney
+      addUpdraft(-160, -4450, 140, 360, 760);
+
+      // Exit chimney onto floating crags & Campfire (~104m)
+      addBox(-285, -4380, 190, 68, -9, 'rock', 'moss');
+      addCampfire(-285, -4418, 104);
+
+      addBox(-580, -4570, 195, 78, 8, 'rock', 'moss');
+      addCrate(-570, -4632, 44);
+      addBox(-240, -4760, 165, 56, -5, 'wood');
+      addHook(20, -5140, 180, 2.5);
+      addBox(120, -4940, 185, 68, 11, 'rock', 'moss');
+      addBox(455, -5140, 215, 78, -13, 'rock', 'moss');
+      addBox(145, -5340, 185, 62, 4, 'rock', 'moss');
+
+      // --- ZONE 3: CRYSTALLINE GLACIAL ICE SPIRES (135m to 185m) ---
+      addCampfire(145, -5374, 128);
+
+      addBox(-195, -5560, 245, 66, -6, 'ice', 'icicles');
+      addBox(-535, -5770, 215, 62, 10, 'ice', 'icicles');
+      addBox(-215, -5990, 185, 46, 0, 'metal', 'truss');
+      addBox(145, -6200, 235, 66, -12, 'ice', 'icicles');
+
+      // High-altitude orange pipe hazard
+      addBox(465, -6420, 375, 36, -34, 'slide', 'pipe');
+      addBox(125, -6600, 175, 52, 5, 'ice', 'icicles');
+      addBox(-225, -6810, 195, 56, -8, 'ice', 'icicles');
+      addCampfire(-225, -6842, 163);
+
+      addBox(-555, -7030, 205, 62, 12, 'ice', 'icicles');
+
+      // Precision pogo spires & updraft
+      addUpdraft(-380, -7260, 120, 320, 740);
+      addBox(-235, -7240, 138, 50, 0, 'metal', 'truss');
+      addBox(95, -7450, 138, 50, 0, 'metal', 'truss');
+      addHook(280, -7820, 170, 0.9);
+      addBox(415, -7660, 155, 56, -6, 'ice', 'icicles');
+
+      // --- ZONE 4: AURORA RIDGE & GOLDEN SUMMIT TEMPLE (185m to 220m) ---
+      addBox(125, -7890, 150, 46, 8, 'rock', 'moss');
+      addBox(-185, -8120, 145, 46, -10, 'ice', 'icicles');
+      addBox(-485, -8350, 160, 50, 6, 'metal', 'truss');
+      addCampfire(-485, -8378, 199);
+
+      addBox(-155, -8580, 140, 44, -5, 'ice', 'icicles');
+      addBox(175, -8820, 150, 46, 10, 'rock');
+      addBox(-75, -9040, 155, 46, 0, 'metal', 'truss');
+
+      // GOLDEN SUMMIT ALTAR & BELL (220m / Y = -9240)
+      addBox(0, SUMMIT_Y, 460, 72, 0, 'gold');
+      addBox(-195, SUMMIT_Y - 125, 36, 185, 0, 'gold');
+      addBox(195, SUMMIT_Y - 125, 36, 185, 0, 'gold');
+      addBox(0, SUMMIT_Y - 220, 450, 32, 0, 'gold');
+
+      return { blocks, crates, hooks, campfires, updrafts };
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. COLLISION GEOMETRY HELPERS (Circle vs Oriented Bounding Box)
+    // ----------------------------------------------------------------------------
+    function closestPointOnOBB(px, py, box) {
+      const dx = px - box.x;
+      const dy = py - box.y;
+      const cos = Math.cos(-box.angle);
+      const sin = Math.sin(-box.angle);
+
+      const localX = dx * cos - dy * sin;
+      const localY = dx * sin + dy * cos;
+
+      const halfW = box.w * 0.5;
+      const halfH = box.h * 0.5;
+
+      const clampedX = Math.max(-halfW, Math.min(halfW, localX));
+      const clampedY = Math.max(-halfH, Math.min(halfH, localY));
+
+      const wCos = Math.cos(box.angle);
+      const wSin = Math.sin(box.angle);
+
+      const worldX = box.x + (clampedX * wCos - clampedY * wSin);
+      const worldY = box.y + (clampedX * wSin + clampedY * wCos);
+
+      const distSq = (px - worldX) ** 2 + (py - worldY) ** 2;
+
+      return {
+        x: worldX,
+        y: worldY,
+        distSq,
+        inside: Math.abs(localX) < halfW && Math.abs(localY) < halfH,
+        localX,
+        localY
+      };
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. MAIN GAME ENGINE & PHYSICS LOOP
+    // ----------------------------------------------------------------------------
+    class GettingOverItGame {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.sound = new SoundEngine();
+        this.narrator = new NarratorSystem();
+
+        const level = createLevelData();
+        this.blocks = level.blocks;
+        this.crates = level.crates;
+        this.hooks = level.hooks;
+        this.campfires = level.campfires;
+        this.updrafts = level.updrafts;
+
+        this.particles = [];
+        this.swingTrail = [];
+        this.stars = this.generateStars(180);
+        this.clouds = this.generateClouds(30);
+        this.weatherParticles = this.generateWeatherParticles(110);
+
+        // Persistent Best Height
+        this.bestMeters = parseFloat(localStorage.getItem('goi_best_meters') || '0');
+        document.getElementById('hud-best').textContent = `${this.bestMeters.toFixed(1)} m`;
+
+        // Control, Theme, Weather, Zoom Modes
+        // controlMode: 'hybrid' (Mouse + KB), 'keyboard' (Pure KB), 'mouse' (Pure Mouse)
+        this.controlModes = ['hybrid', 'keyboard', 'mouse'];
+        this.controlIdx = 0;
+
+        // skyTheme: 'auto', 'day', 'dusk', 'night'
+        this.skyThemes = ['auto', 'day', 'dusk', 'night'];
+        this.skyIdx = 0;
+
+        // weatherMode: 'auto', 'clear', 'snow', 'wind'
+        this.weatherModes = ['auto', 'clear', 'snow', 'wind'];
+        this.weatherIdx = 0;
+
+        this.zoomLevels = [1.0, 0.8, 1.2];
+        this.zoomIdx = 0;
+
+        // Keyboard state
+        this.keys = {};
+        this.lastPogoTime = 0;
+
+        // Game state
+        this.started = false;
+        this.won = false;
+        this.bellSwing = 0;
+        this.bellVel = 0;
+        this.startTime = 0;
+        this.elapsedSeconds = 0;
+        this.activeCampfire = this.campfires[0];
+
+        // Input pointer state
+        this.pointer = {
+          x: window.innerWidth * 0.5,
+          y: window.innerHeight * 0.4,
+          active: false,
+          lastMovedTime: 0
+        };
+
+        // Player / Cauldron state
+        this.player = {
+          x: 0,
+          y: -34,
+          vx: 0,
+          vy: 0,
+          radius: 34,
+          tilt: 0,
+          grounded: false,
+          peakYSinceGround: -34
+        };
+
+        // Sledgehammer state
+        this.hammer = {
+          angle: -Math.PI / 3,
+          length: 135,
+          minLength: 48,
+          maxLength: 152,
+          headRadius: 15,
+          headX: 80,
+          headY: -140,
+          prevHeadX: 80,
+          prevHeadY: -140,
+          anchored: false,
+          anchorMaterial: 'rock',
+          hingeOffsetY: -18
+        };
+
+        // Camera state
+        this.camera = {
+          x: 0,
+          y: -140,
+          shake: 0
+        };
+
+        this.bindEvents();
+        this.resize();
+        this.updateBestMarker();
+
+        this.lastFrameTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      generateStars(count) {
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          list.push({
+            x: (Math.random() - 0.5) * 3200,
+            y: -1000 - Math.random() * 9500,
+            size: 1 + Math.random() * 2.3,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+        return list;
+      }
+
+      generateClouds(count) {
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          list.push({
+            x: (Math.random() - 0.5) * 3200,
+            y: -600 - Math.random() * 7500,
+            w: 170 + Math.random() * 260,
+            h: 48 + Math.random() * 48,
+            speed: 8 + Math.random() * 16,
+            opacity: 0.14 + Math.random() * 0.22
+          });
+        }
+        return list;
+      }
+
+      generateWeatherParticles(count) {
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          list.push({
+            x: Math.random() * 2000,
+            y: Math.random() * 1200,
+            size: 1.5 + Math.random() * 3,
+            speedX: -30 - Math.random() * 60,
+            speedY: 45 + Math.random() * 75,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+        return list;
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        const updatePointer = (clientX, clientY) => {
+          this.pointer.x = clientX;
+          this.pointer.y = clientY;
+          this.pointer.active = true;
+          this.pointer.lastMovedTime = performance.now();
+        };
+
+        window.addEventListener('mousemove', (e) => {
+          if (this.controlModes[this.controlIdx] !== 'keyboard') {
+            updatePointer(e.clientX, e.clientY);
+          }
+        });
+
+        window.addEventListener('mousedown', (e) => {
+          this.sound.init();
+          if (this.controlModes[this.controlIdx] !== 'keyboard') {
+            updatePointer(e.clientX, e.clientY);
+          }
+        });
+
+        window.addEventListener('touchstart', (e) => {
+          this.sound.init();
+          if (e.touches.length > 0) {
+            updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+          if (e.touches.length > 0) {
+            updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+          this.sound.init();
+          this.keys[e.code] = true;
+
+          // Spacebar Pogo Thrust
+          if (e.code === 'Space' && this.started && !this.won) {
+            e.preventDefault();
+            this.triggerKeyboardPogo();
+          }
+
+          // 'C' key to warp to active campfire
+          if (e.code === 'KeyC' && this.started) {
+            this.warpToCampfire();
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        // HUD Buttons
+        document.getElementById('btn-start').addEventListener('click', () => {
+          this.sound.init();
+          this.startGame();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          this.sound.init();
+          this.resetGame();
+        });
+
+        document.getElementById('btn-warp').addEventListener('click', () => {
+          this.sound.init();
+          this.warpToCampfire();
+        });
+
+        document.getElementById('btn-control').addEventListener('click', () => {
+          this.controlIdx = (this.controlIdx + 1) % this.controlModes.length;
+          const mode = this.controlModes[this.controlIdx];
+          const iconEl = document.getElementById('ctrl-icon');
+          const textEl = document.getElementById('ctrl-text');
+          if (mode === 'hybrid') {
+            iconEl.textContent = '🖱️';
+            textEl.textContent = 'Hybrid: Mouse + KB';
+          } else if (mode === 'keyboard') {
+            iconEl.textContent = '⌨️';
+            textEl.textContent = 'Keyboard Only';
+          } else {
+            iconEl.textContent = '🎯';
+            textEl.textContent = 'Mouse Only';
+          }
+        });
+
+        document.getElementById('btn-theme').addEventListener('click', () => {
+          this.skyIdx = (this.skyIdx + 1) % this.skyThemes.length;
+          const theme = this.skyThemes[this.skyIdx];
+          const map = {
+            auto: ['🌅', 'Sky: Auto'],
+            day: ['☀️', 'Sky: Clear Day'],
+            dusk: ['🌇', 'Sky: Golden Dusk'],
+            night: ['🌌', 'Sky: Aurora Night']
+          };
+          document.getElementById('theme-icon').textContent = map[theme][0];
+          document.getElementById('theme-text').textContent = map[theme][1];
+        });
+
+        document.getElementById('btn-weather').addEventListener('click', () => {
+          this.weatherIdx = (this.weatherIdx + 1) % this.weatherModes.length;
+          const w = this.weatherModes[this.weatherIdx];
+          const map = {
+            auto: ['🍃', 'Weather: Auto'],
+            clear: ['✨', 'Weather: Clear'],
+            snow: ['❄️', 'Weather: Snowfall'],
+            wind: ['💨', 'Weather: Gale & Embers']
+          };
+          document.getElementById('weather-icon').textContent = map[w][0];
+          document.getElementById('weather-text').textContent = map[w][1];
+        });
+
+        document.getElementById('btn-zoom').addEventListener('click', () => {
+          this.zoomIdx = (this.zoomIdx + 1) % this.zoomLevels.length;
+          document.getElementById('zoom-text').textContent = `${this.zoomLevels[this.zoomIdx].toFixed(1)}x`;
+        });
+
+        document.getElementById('btn-mute').addEventListener('click', () => {
+          this.sound.init();
+          const isMuted = this.sound.toggleMute();
+          document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+        });
+      }
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * dpr);
+        this.canvas.height = Math.floor(this.height * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      startGame() {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        if (!this.started || this.won) {
+          this.resetGame();
+        }
+        this.started = true;
+        this.narrator.speak(
+          "To begin is half the work. The other half is resisting the urge to throw your peripherals across the room.",
+          "The Ascent Begins",
+          6500,
+          true
+        );
+      }
+
+      resetGame() {
+        this.won = false;
+        this.bellSwing = 0;
+        this.bellVel = 0;
+        this.startTime = performance.now();
+        this.elapsedSeconds = 0;
+
+        const level = createLevelData();
+        this.crates = level.crates;
+        this.campfires = level.campfires;
+        this.activeCampfire = this.campfires[0];
+        document.getElementById('hud-camp').textContent = '0m';
+
+        this.player.x = 0;
+        this.player.y = -34;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.tilt = 0;
+        this.player.grounded = true;
+        this.player.peakYSinceGround = -34;
+
+        this.hammer.angle = -Math.PI / 3;
+        this.hammer.length = 135;
+        this.hammer.headX = 80;
+        this.hammer.headY = -140;
+        this.hammer.prevHeadX = 80;
+        this.hammer.prevHeadY = -140;
+        this.hammer.anchored = false;
+
+        this.camera.x = 0;
+        this.camera.y = -150;
+        this.particles = [];
+        this.swingTrail = [];
+        this.narrator.reset();
+
+        document.getElementById('modal-overlay').classList.add('hidden');
+      }
+
+      warpToCampfire() {
+        if (!this.activeCampfire) return;
+        this.won = false;
+        document.getElementById('modal-overlay').classList.add('hidden');
+        this.player.x = this.activeCampfire.x;
+        this.player.y = this.activeCampfire.y - 36;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.peakYSinceGround = this.player.y;
+        this.hammer.angle = -Math.PI / 2;
+        this.hammer.length = 120;
+        this.hammer.anchored = false;
+        this.spawnSparks(this.player.x, this.player.y, '#fb923c', 18, 220);
+        this.sound.playMilestone();
+        this.narrator.speak(
+          `Returned to the ${this.activeCampfire.meters}m campfire. Warmth is temporary; the climb is eternal.`,
+          "Campfire Checkpoint",
+          4500,
+          true
+        );
+      }
+
+      triggerKeyboardPogo() {
+        const now = performance.now();
+        if (now - this.lastPogoTime < 260) return;
+        this.lastPogoTime = now;
+
+        // Point hammer downward & snap extension for a crisp pogo vault
+        this.hammer.angle = Math.PI * 0.5 + (this.keys['ArrowLeft'] || this.keys['KeyA'] ? 0.22 :
+                              this.keys['ArrowRight'] || this.keys['KeyD'] ? -0.22 : 0);
+        this.hammer.length = this.hammer.maxLength;
+        if (this.hammer.anchored || this.player.grounded) {
+          this.player.vy = Math.min(this.player.vy, -620);
+          if (this.keys['ArrowLeft'] || this.keys['KeyA']) this.player.vx -= 220;
+          if (this.keys['ArrowRight'] || this.keys['KeyD']) this.player.vx += 220;
+          this.sound.playClang(0.85, this.hammer.anchorMaterial || 'rock');
+          this.spawnSparks(this.hammer.headX, this.hammer.headY, '#fde047', 10, 190);
+        }
+      }
+
+      triggerVictory() {
+        if (this.won) return;
+        this.won = true;
+        this.bellVel = 6.5;
+        this.sound.playBellChime();
+        this.spawnSparks(0, SUMMIT_Y - 130, '#fde047', 35, 320);
+
+        const mins = Math.floor(this.elapsedSeconds / 60).toString().padStart(2, '0');
+        const secs = Math.floor(this.elapsedSeconds % 60).toString().padStart(2, '0');
+
+        setTimeout(() => {
+          document.getElementById('modal-badge').textContent = 'SUMMIT BELL RUNG — 220.0m';
+          document.getElementById('modal-title').textContent = 'You Got Over It!';
+          document.getElementById('modal-desc').textContent =
+            `Against all laws of reason and ergonomics, you conquered the mountain and rang the golden bell in ${mins}:${secs}.`;
+          document.getElementById('modal-guide').innerHTML = `
+            <div>🔔 <strong>Summit Altitude:</strong> 220.0 meters</div>
+            <div>⏱️ <strong>Ascent Time:</strong> ${mins}:${secs}</div>
+            <div>✨ <strong>Status:</strong> Transcended Gravity</div>
+          `;
+          document.getElementById('btn-start').textContent = 'Climb Again';
+          document.getElementById('modal-overlay').classList.remove('hidden');
+        }, 1200);
+      }
+
+      spawnSparks(x, y, color = '#fbbf24', count = 8, speed = 180) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0.28 + Math.random() * 0.3,
+            maxLife: 0.58,
+            size: 2 + Math.random() * 2.8,
+            color
+          });
+        }
+      }
+
+      getActiveWeather(currentMeters) {
+        const mode = this.weatherModes[this.weatherIdx];
+        if (mode !== 'auto') return mode;
+        if (currentMeters > 125) return 'snow';
+        if (currentMeters > 35 && currentMeters < 90) return 'wind';
+        return 'clear';
+      }
+
+      getActiveSky(altitudeRatio) {
+        const theme = this.skyThemes[this.skyIdx];
+        if (theme !== 'auto') return theme;
+        if (altitudeRatio < 0.32) return 'day';
+        if (altitudeRatio < 0.68) return 'dusk';
+        return 'night';
+      }
+
+      // --------------------------------------------------------------------------
+      // CORE PHYSICS STEP
+      // --------------------------------------------------------------------------
+      stepPhysics(dt) {
+        if (!this.started) return;
+
+        // Bell oscillation at summit
+        this.bellVel += (-18 * Math.sin(this.bellSwing) - 1.2 * this.bellVel) * dt;
+        this.bellSwing += this.bellVel * dt;
+
+        if (this.won) return;
+
+        this.elapsedSeconds = (performance.now() - this.startTime) / 1000;
+        const zoom = this.zoomLevels[this.zoomIdx];
+
+        // Determine if Keyboard is actively overriding
+        const ctrlMode = this.controlModes[this.controlIdx];
+        const kbLeft = this.keys['ArrowLeft'] || this.keys['KeyA'];
+        const kbRight = this.keys['ArrowRight'] || this.keys['KeyD'];
+        const kbUp = this.keys['ArrowUp'] || this.keys['KeyW'];
+        const kbDown = this.keys['ArrowDown'] || this.keys['KeyS'];
+        const kbActive = kbLeft || kbRight || kbUp || kbDown;
+
+        const useKeyboard = ctrlMode === 'keyboard' || (ctrlMode === 'hybrid' && kbActive);
+
+        // World pointer coordinates accounting for camera zoom
+        const worldMouseX = (this.pointer.x - this.width * 0.5) / zoom + this.camera.x;
+        const worldMouseY = (this.pointer.y - this.height * 0.55) / zoom + this.camera.y;
+
+        const currentMeters = Math.max(0, (-this.player.y - 34) / PIXELS_PER_METER);
+        const activeWeather = this.getActiveWeather(currentMeters);
+
+        const subSteps = 6;
+        const subDt = dt / subSteps;
+        const gravity = 1480;
+
+        let prevAngle = this.hammer.angle;
+
+        for (let s = 0; s < subSteps; s++) {
+          // 1. Integrate Gravity, Wind & Drag
+          this.player.vy += gravity * subDt;
+
+          // Subtle gale wind push when weather is 'wind'
+          if (activeWeather === 'wind') {
+            const gust = Math.sin(performance.now() * 0.002) * 85 + 45;
+            this.player.vx += gust * subDt;
+          }
+
+          // Thermal Updraft Vents
+          for (const u of this.updrafts) {
+            if (
+              Math.abs(this.player.x - u.x) < u.w * 0.5 &&
+              this.player.y < u.y + u.h * 0.5 &&
+              this.player.y > u.y - u.h * 0.5
+            ) {
+              this.player.vy -= u.force * subDt;
+            }
+          }
+
+          this.player.vx *= Math.pow(0.985, subDt * 60);
+          this.player.vy *= Math.pow(0.995, subDt * 60);
+
+          const maxVel = 1650;
+          const speed = Math.hypot(this.player.vx, this.player.vy);
+          if (speed > maxVel) {
+            this.player.vx = (this.player.vx / speed) * maxVel;
+            this.player.vy = (this.player.vy / speed) * maxVel;
+          }
+
+          this.player.x += this.player.vx * subDt;
+          this.player.y += this.player.vy * subDt;
+
+          // 2. Shoulder Pivot & Hammer Steering
+          const shoulderX = this.player.x;
+          const shoulderY = this.player.y + this.hammer.hingeOffsetY;
+
+          if (useKeyboard) {
+            const rotSpeed = 6.2; // rad/s
+            const extSpeed = 290; // px/s
+            if (kbLeft) this.hammer.angle -= rotSpeed * subDt;
+            if (kbRight) this.hammer.angle += rotSpeed * subDt;
+            if (kbUp) this.hammer.length = Math.min(this.hammer.maxLength, this.hammer.length + extSpeed * subDt);
+            if (kbDown) this.hammer.length = Math.max(this.hammer.minLength, this.hammer.length - extSpeed * subDt);
+          } else if (ctrlMode !== 'keyboard') {
+            const dx = worldMouseX - shoulderX;
+            const dy = worldMouseY - shoulderY;
+            const targetDist = Math.hypot(dx, dy);
+            const targetAngle = Math.atan2(dy, dx);
+
+            let angleDiff = targetAngle - this.hammer.angle;
+            while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+            while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+            const maxAngularVel = 24;
+            const desiredAngVel = Math.max(-maxAngularVel, Math.min(maxAngularVel, angleDiff * 36));
+            this.hammer.angle += desiredAngVel * subDt;
+
+            const clampedTargetLen = Math.max(this.hammer.minLength, Math.min(this.hammer.maxLength, targetDist));
+            this.hammer.length += (clampedTargetLen - this.hammer.length) * Math.min(1, subDt * 28);
+          }
+
+          let headX = shoulderX + Math.cos(this.hammer.angle) * this.hammer.length;
+          let headY = shoulderY + Math.sin(this.hammer.angle) * this.hammer.length;
+
+          // 3. Hammer Head Collisions (Blocks, Crates, Swinging Hooks)
+          let headCollided = false;
+          let collidedMaterial = 'rock';
+
+          // Check Swinging Crane Hooks first
+          for (const h of this.hooks) {
+            const distToHook = Math.hypot(headX - h.bobX, headY - h.bobY);
+            if (distToHook < 34) {
+              headCollided = true;
+              collidedMaterial = 'metal';
+              // Latching transfers gentle swing momentum and supports the player
+              const pullX = h.bobX - headX;
+              const pullY = h.bobY - headY;
+              this.player.x += pullX * 0.45;
+              this.player.y += pullY * 0.45;
+              this.player.vy *= Math.pow(0.82, subDt * 60);
+              h.angVel += this.player.vx * 0.00018 * subDt;
+              headX = h.bobX;
+              headY = h.bobY;
+            }
+          }
+
+          // Check Breakable Wooden Crates
+          for (const c of this.crates) {
+            if (c.broken) continue;
+            if (c.hitCooldown > 0) c.hitCooldown -= subDt;
+            const box = { x: c.x, y: c.y, w: c.size, h: c.size, angle: 0, material: 'wood' };
+            const cp = closestPointOnOBB(headX, headY, box);
+            if (cp.inside || cp.distSq < this.hammer.headRadius ** 2) {
+              headCollided = true;
+              collidedMaterial = 'wood';
+              const impactSpd = Math.hypot(headX - this.hammer.prevHeadX, headY - this.hammer.prevHeadY) / subDt;
+              if (impactSpd > 380 && c.hitCooldown <= 0) {
+                c.hp -= 1;
+                c.hitCooldown = 0.2;
+                this.spawnSparks(c.x, c.y, '#d97706', 10, 180);
+                if (c.hp <= 0) {
+                  c.broken = true;
+                  this.sound.playCrateSmash();
+                  this.spawnSparks(c.x, c.y, '#b45309', 22, 260);
+                  this.camera.shake = 5;
+                  continue;
+                }
+              }
+            }
+          }
+
+          // Check Terrain Blocks
+          for (let i = 0; i < this.blocks.length; i++) {
+            const block = this.blocks[i];
+            const margin = block.w + block.h + 80;
+            if (Math.abs(headX - block.x) > margin || Math.abs(headY - block.y) > margin) continue;
+
+            const cp = closestPointOnOBB(headX, headY, block);
+            const r = this.hammer.headRadius;
+
+            if (cp.inside || cp.distSq < r * r) {
+              headCollided = true;
+              collidedMaterial = block.material;
+
+              let nx = headX - cp.x;
+              let ny = headY - cp.y;
+              let dist = Math.hypot(nx, ny);
+
+              if (dist < 0.0001 || cp.inside) {
+                nx = -Math.sin(block.angle);
+                ny = -Math.cos(block.angle);
+                dist = 1;
+              } else {
+                nx /= dist;
+                ny /= dist;
+              }
+
+              const penetration = cp.inside ? (r + 6) : (r - dist);
+              const resolvedHeadX = headX + nx * penetration;
+              const resolvedHeadY = headY + ny * penetration;
+
+              const friction =
+                block.material === 'slide' ? 0.03 :
+                block.material === 'ice'   ? 0.14 :
+                block.material === 'metal' ? 0.75 :
+                block.material === 'wood'  ? 0.86 : 0.84;
+
+              const tx = -ny;
+              const ty = nx;
+
+              const blockDx = resolvedHeadX - headX;
+              const blockDy = resolvedHeadY - headY;
+
+              const moveDx = headX - this.hammer.prevHeadX;
+              const moveDy = headY - this.hammer.prevHeadY;
+              const tangentSlip = moveDx * tx + moveDy * ty;
+
+              const normalImpulse = blockDx * nx + blockDy * ny;
+              const tractionImpulse = -tangentSlip * friction;
+
+              const stiffness = 0.86;
+              this.player.x += (nx * normalImpulse + tx * tractionImpulse) * stiffness;
+              this.player.y += (ny * normalImpulse + ty * tractionImpulse) * stiffness;
+
+              const velGain = 0.42 / subDt;
+              this.player.vx += (nx * normalImpulse + tx * tractionImpulse) * velGain * 0.11;
+              this.player.vy += (ny * normalImpulse + ty * tractionImpulse) * velGain * 0.11;
+
+              if (friction > 0.4) {
+                this.player.vx *= Math.pow(0.84, subDt * 60);
+                if (this.player.vy > 0 && ny < -0.2) {
+                  this.player.vy *= Math.pow(0.75, subDt * 60);
+                }
+              }
+
+              const newShoulderX = this.player.x;
+              const newShoulderY = this.player.y + this.hammer.hingeOffsetY;
+              headX = resolvedHeadX - tx * tangentSlip * friction * 0.85;
+              headY = resolvedHeadY - ty * tangentSlip * friction * 0.85;
+
+              const newDx = headX - newShoulderX;
+              const newDy = headY - newShoulderY;
+              const newDist = Math.hypot(newDx, newDy);
+              if (newDist > 10) {
+                this.hammer.angle = Math.atan2(newDy, newDx);
+                this.hammer.length = Math.max(this.hammer.minLength, Math.min(this.hammer.maxLength, newDist));
+                headX = newShoulderX + Math.cos(this.hammer.angle) * this.hammer.length;
+                headY = newShoulderY + Math.sin(this.hammer.angle) * this.hammer.length;
+              }
+
+              if (block.material === 'gold') {
+                this.triggerVictory();
+              }
+            }
+          }
+
+          if (headCollided && !this.hammer.anchored) {
+            const impactSpeed = Math.hypot(headX - this.hammer.prevHeadX, headY - this.hammer.prevHeadY) / subDt;
+            if (impactSpeed > 140) {
+              this.sound.playClang(Math.min(1, impactSpeed / 1100), collidedMaterial);
+              const sparkColor =
+                collidedMaterial === 'ice'   ? '#7dd3fc' :
+                collidedMaterial === 'slide' ? '#fb923c' :
+                collidedMaterial === 'wood'  ? '#d97706' : '#fde047';
+              this.spawnSparks(headX, headY, sparkColor, Math.min(10, Math.floor(impactSpeed / 130)), 175);
+              this.camera.shake = Math.min(6, impactSpeed / 260);
+            }
+          }
+
+          this.hammer.anchored = headCollided;
+          this.hammer.anchorMaterial = collidedMaterial;
+          this.hammer.prevHeadX = headX;
+          this.hammer.prevHeadY = headY;
+          this.hammer.headX = headX;
+          this.hammer.headY = headY;
+
+          // 4. Cauldron Body Collision against Terrain & Intact Crates
+          let wasGrounded = this.player.grounded;
+          this.player.grounded = false;
+
+          const solidObstacles = [...this.blocks];
+          for (const c of this.crates) {
+            if (!c.broken) {
+              solidObstacles.push({ x: c.x, y: c.y, w: c.size, h: c.size, angle: 0, material: 'wood' });
+            }
+          }
+
+          for (let i = 0; i < solidObstacles.length; i++) {
+            const block = solidObstacles[i];
+            const margin = block.w + block.h + 100;
+            if (Math.abs(this.player.x - block.x) > margin || Math.abs(this.player.y - block.y) > margin) continue;
+
+            const cp = closestPointOnOBB(this.player.x, this.player.y, block);
+            const r = this.player.radius;
+
+            if (cp.inside || cp.distSq < r * r) {
+              let nx = this.player.x - cp.x;
+              let ny = this.player.y - cp.y;
+              let dist = Math.hypot(nx, ny);
+
+              if (dist < 0.0001 || cp.inside) {
+                nx = 0;
+                ny = -1;
+                dist = 1;
+              } else {
+                nx /= dist;
+                ny /= dist;
+              }
+
+              const penetration = cp.inside ? (r + 4) : (r - dist);
+              this.player.x += nx * penetration;
+              this.player.y += ny * penetration;
+
+              const vn = this.player.vx * nx + this.player.vy * ny;
+              if (vn < 0) {
+                if (-vn > 220) {
+                  this.sound.playCauldronThud(-vn);
+                  this.camera.shake = Math.min(8, -vn / 180);
+                }
+
+                const bounce = block.material === 'slide' ? 0.05 : 0.14;
+                this.player.vx -= (1 + bounce) * vn * nx;
+                this.player.vy -= (1 + bounce) * vn * ny;
+
+                const tx = -ny;
+                const ty = nx;
+                const vt = this.player.vx * tx + this.player.vy * ty;
+                const surfFriction =
+                  block.material === 'slide' ? 0.005 :
+                  block.material === 'ice'   ? 0.02 : 0.16;
+
+                this.player.vx -= vt * surfFriction * tx;
+                this.player.vy -= vt * surfFriction * ty;
+              }
+
+              if (ny < -0.35) this.player.grounded = true;
+
+              if (block.material === 'gold' && ny < -0.5) {
+                this.triggerVictory();
+              }
+            }
+          }
+
+          if (this.player.y < this.player.peakYSinceGround) {
+            this.player.peakYSinceGround = this.player.y;
+          }
+
+          if (this.player.grounded && !wasGrounded) {
+            const dropPixels = this.player.y - this.player.peakYSinceGround;
+            const dropMeters = dropPixels / PIXELS_PER_METER;
+            if (dropMeters >= 14) {
+              this.sound.playFallStinger();
+              this.narrator.onFall(dropMeters);
+            }
+            this.player.peakYSinceGround = this.player.y;
+          }
+        }
+
+        // Update swinging crane hooks pendulum physics
+        for (const h of this.hooks) {
+          const gravTorque = -9.5 * Math.sin(h.angle);
+          h.angVel = (h.angVel + gravTorque * dt) * Math.pow(0.92, dt);
+          h.angle += h.angVel * dt;
+          h.bobX = h.anchorX + Math.sin(h.angle) * h.ropeLen;
+          h.bobY = h.anchorY + Math.cos(h.angle) * h.ropeLen;
+        }
+
+        // Check Checkpoint Campfires
+        for (const cf of this.campfires) {
+          if (!cf.lit && Math.hypot(this.player.x - cf.x, this.player.y - cf.y) < 85) {
+            cf.lit = true;
+            this.activeCampfire = cf;
+            document.getElementById('hud-camp').textContent = `${cf.meters}m`;
+            this.sound.playMilestone();
+            this.spawnSparks(cf.x, cf.y - 14, '#fb923c', 22, 210);
+            this.narrator.speak(
+              `Campfire lit at ${cf.meters}m. Press 'C' or click Camp anytime if gravity proves too persuasive.`,
+              "Checkpoint Unlocked",
+              5500,
+              true
+            );
+          }
+        }
+
+        // Record hammer swing motion trail
+        const angVel = Math.abs(this.hammer.angle - prevAngle) / dt;
+        if (angVel > 7 && !this.hammer.anchored) {
+          this.swingTrail.push({ x: this.hammer.headX, y: this.hammer.headY, life: 0.16 });
+        }
+        if (angVel > 11 && !this.hammer.anchored) {
+          this.sound.playWhoosh(angVel);
+        }
+
+        for (let i = this.swingTrail.length - 1; i >= 0; i--) {
+          this.swingTrail[i].life -= dt;
+          if (this.swingTrail[i].life <= 0) this.swingTrail.splice(i, 1);
+        }
+
+        const targetTilt = Math.max(-0.28, Math.min(0.28, this.player.vx * 0.00045));
+        this.player.tilt += (targetTilt - this.player.tilt) * Math.min(1, dt * 10);
+
+        // Update HUD & Milestones
+        if (currentMeters > this.bestMeters) {
+          this.bestMeters = currentMeters;
+          localStorage.setItem('goi_best_meters', this.bestMeters.toFixed(1));
+          document.getElementById('hud-best').textContent = `${this.bestMeters.toFixed(1)} m`;
+          this.updateBestMarker();
+        }
+
+        document.getElementById('hud-height').textContent = `${currentMeters.toFixed(1)} m`;
+
+        const mins = Math.floor(this.elapsedSeconds / 60).toString().padStart(2, '0');
+        const secs = Math.floor(this.elapsedSeconds % 60).toString().padStart(2, '0');
+        document.getElementById('hud-time').textContent = `${mins}:${secs}`;
+
+        const progressPct = Math.min(100, (currentMeters / 220) * 100);
+        document.getElementById('altitude-fill').style.height = `${progressPct}%`;
+
+        if (this.narrator.checkMilestone(currentMeters)) {
+          this.sound.playMilestone();
+        }
+
+        // Camera follow
+        const targetCamX = this.player.x + this.player.vx * 0.14;
+        const targetCamY = this.player.y - 60 + this.player.vy * 0.08;
+        this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 7);
+        this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 7);
+        this.camera.shake *= Math.pow(0.05, dt);
+
+        // Particles & Clouds
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.vy += 450 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (const c of this.clouds) {
+          c.x += c.speed * dt;
+          if (c.x > 1800) c.x = -1800;
+        }
+
+        for (const wp of this.weatherParticles) {
+          if (activeWeather === 'snow') {
+            wp.x += (Math.sin(performance.now() * 0.002 + wp.phase) * 25 - 15) * dt;
+            wp.y += wp.speedY * 0.85 * dt;
+          } else if (activeWeather === 'wind') {
+            wp.x += (260 + wp.speedX) * dt;
+            wp.y += (Math.sin(performance.now() * 0.004 + wp.phase) * 40 - 30) * dt;
+          }
+          if (wp.x > this.width + 40) wp.x = -40;
+          if (wp.x < -40) wp.x = this.width + 40;
+          if (wp.y > this.height + 40) wp.y = -40;
+          if (wp.y < -40) wp.y = this.height + 40;
+        }
+      }
+
+      updateBestMarker() {
+        const bestPct = Math.min(100, (this.bestMeters / 220) * 100);
+        document.getElementById('altitude-best-marker').style.bottom = `${bestPct}%`;
+      }
+
+      // --------------------------------------------------------------------------
+      // ILLUSTRATED MULTI-LAYER PARALLAX BACKGROUND & AURORA
+      // --------------------------------------------------------------------------
+      renderBackground(ctx) {
+        const altitudeRatio = Math.max(0, Math.min(1, -this.camera.y / Math.abs(SUMMIT_Y)));
+        const activeSky = this.getActiveSky(altitudeRatio);
+
+        let topColor, midColor, botColor;
+        if (activeSky === 'day') {
+          topColor = '#3882c4';
+          midColor = '#8ecae6';
+          botColor = '#e9edc9';
+        } else if (activeSky === 'dusk') {
+          topColor = '#283655';
+          midColor = '#b56576';
+          botColor = '#f4a261';
+        } else {
+          topColor = '#050814';
+          midColor = '#111b36';
+          botColor = '#1e294b';
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, 0, this.height);
+        grad.addColorStop(0, topColor);
+        grad.addColorStop(0.55, midColor);
+        grad.addColorStop(1, botColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        // Sun / Moon & Aurora Borealis
+        if (activeSky === 'day' || activeSky === 'dusk') {
+          const sunY = activeSky === 'day' ? this.height * 0.22 : this.height * 0.56;
+          const sunGrad = ctx.createRadialGradient(this.width * 0.72, sunY, 8, this.width * 0.72, sunY, 180);
+          sunGrad.addColorStop(0, 'rgba(255, 251, 235, 0.95)');
+          sunGrad.addColorStop(0.25, 'rgba(253, 224, 71, 0.45)');
+          sunGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+          ctx.fillStyle = sunGrad;
+          ctx.fillRect(0, 0, this.width, this.height);
+        }
+
+        if (activeSky === 'night') {
+          // Twinkling Stars
+          ctx.save();
+          for (const s of this.stars) {
+            const sx = ((s.x - this.camera.x * 0.12) % this.width + this.width) % this.width;
+            const sy = ((s.y - this.camera.y * 0.12) % (this.height * 0.8) + this.height * 0.8) % (this.height * 0.8);
+            const twinkle = 0.45 + 0.55 * Math.sin(performance.now() * 0.003 + s.phase);
+            ctx.fillStyle = `rgba(255, 255, 255, ${twinkle})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Flowing Aurora Borealis Curtains
+          const t = performance.now() * 0.0008;
+          const auroraGrad = ctx.createLinearGradient(0, this.height * 0.08, 0, this.height * 0.45);
+          auroraGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+          auroraGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.22)');
+          auroraGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          ctx.fillStyle = auroraGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, this.height * 0.45);
+          for (let x = 0; x <= this.width; x += 40) {
+            const y = this.height * 0.22 + Math.sin(x * 0.005 + t) * 45 + Math.cos(x * 0.012 - t * 1.4) * 25;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(this.width, this.height * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Far Jagged Alpine Mountain Range (Parallax Layer 1)
+        this.renderMountainLayer(
+          ctx,
+          0.12,
+          0.08,
+          activeSky === 'night' ? '#0f172a' : activeSky === 'dusk' ? '#4a3b5c' : '#5c7c99',
+          activeSky === 'night' ? '#1e293b' : '#f1f5f9',
+          0.74,
+          175
+        );
+
+        // Mid Rocky Ridges (Parallax Layer 2)
+        this.renderMountainLayer(
+          ctx,
+          0.22,
+          0.15,
+          activeSky === 'night' ? '#090f1d' : activeSky === 'dusk' ? '#2d243b' : '#3d5a73',
+          null,
+          0.83,
+          125
+        );
+
+        // Pine Forest Silhouette near Valley Floor (Parallax Layer 3)
+        if (this.camera.y > -2600) {
+          const forestY = this.height * 0.92 - (this.camera.y * 0.25);
+          ctx.save();
+          ctx.fillStyle = activeSky === 'night' ? '#060c14' : '#1b362d';
+          ctx.fillRect(0, forestY, this.width, this.height);
+
+          const pX = this.camera.x * 0.28;
+          for (let x = -80; x <= this.width + 80; x += 38) {
+            const treeH = 55 + Math.abs(Math.sin((x + pX) * 0.04)) * 45;
+            const tx = x - ((pX % 38) + 38) % 38;
+            ctx.beginPath();
+            ctx.moveTo(tx, forestY - treeH);
+            ctx.lineTo(tx - 18, forestY + 4);
+            ctx.lineTo(tx + 18, forestY + 4);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Drifting Clouds
+        ctx.save();
+        for (const c of this.clouds) {
+          const cx = (c.x - this.camera.x * 0.42) + this.width * 0.5;
+          const cy = (c.y - this.camera.y * 0.42) + this.height * 0.55;
+          if (cx + c.w < 0 || cx - c.w > this.width || cy + c.h < 0 || cy - c.h > this.height) continue;
+
+          ctx.fillStyle = activeSky === 'dusk'
+            ? `rgba(254, 215, 170, ${c.opacity})`
+            : `rgba(255, 255, 255, ${c.opacity})`;
+          ctx.beginPath();
+          ctx.roundRect(cx - c.w * 0.5, cy - c.h * 0.5, c.w, c.h, c.h * 0.5);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      renderMountainLayer(ctx, pxFactor, pyFactor, bodyColor, snowCapColor, baseRatio, amp) {
+        ctx.save();
+        const px = this.camera.x * pxFactor;
+        const py = this.camera.y * pyFactor;
+        const baseY = this.height * baseRatio - py * 0.25;
+
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.moveTo(-100, this.height + 200);
+        const pts = [];
+        for (let x = -100; x <= this.width + 140; x += 70) {
+          const wx = x + px;
+          const h = Math.abs(Math.sin(wx * 0.0022)) * amp + Math.cos(wx * 0.0055) * (amp * 0.35);
+          const y = baseY - h;
+          pts.push({ x, y, h });
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(this.width + 140, this.height + 200);
+        ctx.closePath();
+        ctx.fill();
+
+        if (snowCapColor) {
+          ctx.strokeStyle = snowCapColor;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+            else ctx.lineTo(pts[i].x, pts[i].y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // DETAILED ILLUSTRATED TERRAIN BLOCKS & INTERACTIVE PROPS
+      // --------------------------------------------------------------------------
+      renderBlocks(ctx) {
+        for (const b of this.blocks) {
+          const halfDiag = Math.hypot(b.w, b.h) * 0.6;
+          if (
+            b.x + halfDiag < this.camera.x - this.width * 0.75 ||
+            b.x - halfDiag > this.camera.x + this.width * 0.75 ||
+            b.y + halfDiag < this.camera.y - this.height * 0.8 ||
+            b.y - halfDiag > this.camera.y + this.height * 0.8
+          ) {
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(b.angle);
+
+          const hw = b.w * 0.5;
+          const hh = b.h * 0.5;
+
+          if (b.material === 'rock') {
+            // Faceted Granite Boulder with cracks, roots, and lush top moss
+            const grad = ctx.createLinearGradient(0, -hh, 0, hh);
+            grad.addColorStop(0, '#64748b');
+            grad.addColorStop(0.3, '#475569');
+            grad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 12);
+            ctx.fill();
+
+            // Granite fracture cracks
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const crackCount = Math.max(2, Math.floor(b.w / 65));
+            for (let i = 1; i < crackCount; i++) {
+              const cx = -hw + (b.w / crackCount) * i;
+              ctx.moveTo(cx, -hh + 6);
+              ctx.lineTo(cx + ((i % 2 === 0 ? 1 : -1) * 10), 0);
+              ctx.lineTo(cx - 5, hh - 8);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Lush Moss & Hanging Roots on boulders in lower/mid zones
+            if (b.decor === 'moss' || b.decor === 'grass') {
+              ctx.fillStyle = '#3f6212';
+              ctx.beginPath();
+              ctx.roundRect(-hw + 2, -hh, b.w - 4, Math.min(13, b.h * 0.25), [10, 10, 4, 4]);
+              ctx.fill();
+
+              ctx.fillStyle = '#65a30d';
+              ctx.beginPath();
+              ctx.roundRect(-hw + 4, -hh, b.w - 8, Math.min(6, b.h * 0.14), [8, 8, 2, 2]);
+              ctx.fill();
+
+              // Hanging vine roots underneath boulders
+              if (b.decor === 'moss' && b.w < 400) {
+                ctx.strokeStyle = '#5c4033';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(-hw * 0.45, hh - 2);
+                ctx.quadraticCurveTo(-hw * 0.5, hh + 14, -hw * 0.35, hh + 22);
+                ctx.moveTo(hw * 0.35, hh - 2);
+                ctx.quadraticCurveTo(hw * 0.42, hh + 12, hw * 0.28, hh + 19);
+                ctx.stroke();
+              }
+            }
+          } else if (b.material === 'metal') {
+            // Rusted Riveted Steel I-Beam / Scaffolding
+            const grad = ctx.createLinearGradient(0, -hh, 0, hh);
+            grad.addColorStop(0, '#7c2d12');
+            grad.addColorStop(0.5, '#431407');
+            grad.addColorStop(1, '#292524');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 4);
+            ctx.fill();
+
+            // Steel Flanges & Rivets
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-hw, -hh, b.w, b.h);
+
+            // Cross truss webbing
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const step = 34;
+            for (let x = -hw + 8; x < hw - 8; x += step) {
+              ctx.moveTo(x, -hh + 4);
+              ctx.lineTo(Math.min(hw - 4, x + step * 0.5), hh - 4);
+              ctx.lineTo(Math.min(hw - 4, x + step), -hh + 4);
+            }
+            ctx.stroke();
+
+            // Rivet dots
+            ctx.fillStyle = '#fbbf24';
+            for (let x = -hw + 12; x <= hw - 12; x += 28) {
+              ctx.beginPath();
+              ctx.arc(x, -hh + 6, 2, 0, Math.PI * 2);
+              ctx.arc(x, hh - 6, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (b.material === 'wood') {
+            ctx.fillStyle = '#78350f';
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          } else if (b.material === 'slide') {
+            // Glossy Orange Curved Conduit / Slide with Pipe Flanges
+            const grad = ctx.createLinearGradient(0, -hh, 0, hh);
+            grad.addColorStop(0, '#fdba74');
+            grad.addColorStop(0.35, '#f97316');
+            grad.addColorStop(0.85, '#c2410c');
+            grad.addColorStop(1, '#7c2d12');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 16);
+            ctx.fill();
+
+            // Glossy specular shine
+            ctx.strokeStyle = '#fff7ed';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(-hw + 14, -hh + 6);
+            ctx.lineTo(hw - 14, -hh + 6);
+            ctx.stroke();
+
+            // Pipe joint rings
+            ctx.fillStyle = '#ea580c';
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 2;
+            [-hw + 16, 0, hw - 16].forEach((jx) => {
+              ctx.fillRect(jx - 4, -hh - 3, 8, b.h + 6);
+              ctx.strokeRect(jx - 4, -hh - 3, 8, b.h + 6);
+            });
+          } else if (b.material === 'ice') {
+            // Crystalline Glacial Ice Spire with Snow Cap & Hanging Icicles
+            const grad = ctx.createLinearGradient(0, -hh, 0, hh);
+            grad.addColorStop(0, '#f0f9ff');
+            grad.addColorStop(0.35, '#7dd3fc');
+            grad.addColorStop(0.8, '#0284c7');
+            grad.addColorStop(1, '#0369a1');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 9);
+            ctx.fill();
+
+            // Snow blanket on top
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(-hw + 2, -hh, b.w - 4, 10, [8, 8, 3, 3]);
+            ctx.fill();
+
+            // Hanging icicles underneath
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            for (let x = -hw + 16; x < hw - 14; x += 26) {
+              const icicleLen = 14 + Math.abs(Math.sin(x)) * 16;
+              ctx.moveTo(x - 5, hh - 1);
+              ctx.lineTo(x, hh + icicleLen);
+              ctx.lineTo(x + 5, hh - 1);
+            }
+            ctx.fill();
+
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-hw, -hh, b.w, b.h);
+          } else if (b.material === 'gold') {
+            const grad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(0.5, '#f59e0b');
+            grad.addColorStop(1, '#b45309');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, b.w, b.h, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+
+        // Summit Golden Bell hanging from Temple Arch
+        ctx.save();
+        ctx.translate(0, SUMMIT_Y - 204);
+        ctx.rotate(this.bellSwing);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 48);
+        ctx.stroke();
+
+        // Bell body
+        const bellGrad = ctx.createLinearGradient(-24, 45, 24, 95);
+        bellGrad.addColorStop(0, '#fef08a');
+        bellGrad.addColorStop(0.5, '#f59e0b');
+        bellGrad.addColorStop(1, '#92400e');
+        ctx.fillStyle = bellGrad;
+        ctx.beginPath();
+        ctx.moveTo(-16, 48);
+        ctx.quadraticCurveTo(-22, 80, -30, 92);
+        ctx.lineTo(30, 92);
+        ctx.quadraticCurveTo(22, 80, 16, 48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Summit Title Banner
+        ctx.save();
+        ctx.font = '900 19px Cinzel, serif';
+        ctx.fillStyle = '#fde047';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.8)';
+        ctx.shadowBlur = 18;
+        ctx.fillText('★ RING THE SUMMIT BELL (220m) ★', 0, SUMMIT_Y - 255);
+        ctx.restore();
+      }
+
+      renderInteractiveProps(ctx) {
+        // 1. Thermal Updraft Wind Streams
+        for (const u of this.updrafts) {
+          ctx.save();
+          const grad = ctx.createLinearGradient(0, u.y + u.h * 0.5, 0, u.y - u.h * 0.5);
+          grad.addColorStop(0, 'rgba(125, 211, 252, 0.02)');
+          grad.addColorStop(0.5, 'rgba(125, 211, 252, 0.14)');
+          grad.addColorStop(1, 'rgba(125, 211, 252, 0.02)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(u.x - u.w * 0.5, u.y - u.h * 0.5, u.w, u.h);
+
+          // Animated upward wind streaks
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+          ctx.lineWidth = 2;
+          const t = (performance.now() * 0.25) % u.h;
+          for (let i = -2; i <= 2; i++) {
+            const sx = u.x + i * (u.w * 0.18);
+            const sy = u.y + u.h * 0.5 - ((t + Math.abs(i) * 70) % u.h);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx, sy - 38);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 2. Breakable Wooden Crates
+        for (const c of this.crates) {
+          if (c.broken) continue;
+          const hs = c.size * 0.5;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.fillStyle = c.hp === 1 ? '#92400e' : '#b45309';
+          ctx.fillRect(-hs, -hs, c.size, c.size);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-hs + 2, -hs + 2, c.size - 4, c.size - 4);
+          ctx.beginPath();
+          ctx.moveTo(-hs + 4, -hs + 4);
+          ctx.lineTo(hs - 4, hs - 4);
+          ctx.moveTo(hs - 4, -hs + 4);
+          ctx.lineTo(-hs + 4, hs - 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3. Swinging Crane Chains & Hooks
+        for (const h of this.hooks) {
+          ctx.save();
+          // Anchor mount
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.arc(h.anchorX, h.anchorY, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Chain links
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 5]);
+          ctx.beginPath();
+          ctx.moveTo(h.anchorX, h.anchorY);
+          ctx.lineTo(h.bobX, h.bobY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Heavy Steel Hook Ring
+          ctx.translate(h.bobX, h.bobY);
+          ctx.rotate(-h.angle);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(0, 6, 15, -0.3 * Math.PI, 1.35 * Math.PI);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 4. Checkpoint Campfires
+        for (const cf of this.campfires) {
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+
+          // Crossed logs
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-18, -3);
+          ctx.lineTo(18, -11);
+          ctx.moveTo(18, -3);
+          ctx.lineTo(-18, -11);
+          ctx.stroke();
+
+          if (cf.lit) {
+            const flicker = Math.sin(performance.now() * 0.015) * 4;
+            const glow = ctx.createRadialGradient(0, -18, 2, 0, -18, 52);
+            glow.addColorStop(0, 'rgba(251, 146, 60, 0.55)');
+            glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, -18, 52, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(-12, -8);
+            ctx.quadraticCurveTo(0, -38 - flicker, 12, -8);
+            ctx.fill();
+
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.moveTo(-6, -8);
+            ctx.quadraticCurveTo(0, -26 + flicker * 0.5, 6, -8);
+            ctx.fill();
+          } else {
+            ctx.font = '700 10px Inter, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.textAlign = 'center';
+            ctx.fillText('CAMP', 0, -18);
+          }
+          ctx.restore();
+        }
+      }
+
+      renderPlayerAndHammer(ctx) {
+        const px = this.player.x;
+        const py = this.player.y;
+        const r = this.player.radius;
+
+        // 0. Hammer Swing Motion Trail
+        if (this.swingTrail.length > 1) {
+          ctx.save();
+          for (let i = 1; i < this.swingTrail.length; i++) {
+            const p0 = this.swingTrail[i - 1];
+            const p1 = this.swingTrail[i];
+            ctx.strokeStyle = `rgba(255, 255, 255, ${p1.life * 2.2})`;
+            ctx.lineWidth = p1.life * 45;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 1. Illustrated Muscular Climber Torso, Beard & Expressive Face
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(this.player.tilt);
+
+        const torsoGrad = ctx.createLinearGradient(-16, -38, 16, 0);
+        torsoGrad.addColorStop(0, '#eab68a');
+        torsoGrad.addColorStop(1, '#c68b59');
+        ctx.fillStyle = torsoGrad;
+        ctx.beginPath();
+        ctx.roundRect(-16, -38, 32, 34, 11);
+        ctx.fill();
+        ctx.strokeStyle = '#7c4a27';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Pectoral & abs shading lines
+        ctx.strokeStyle = 'rgba(124, 74, 39, 0.35)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -34);
+        ctx.lineTo(0, -14);
+        ctx.moveTo(-10, -24);
+        ctx.quadraticCurveTo(-5, -21, 0, -24);
+        ctx.quadraticCurveTo(5, -21, 10, -24);
+        ctx.stroke();
+
+        // Head
+        const lookDir = Math.cos(this.hammer.angle) >= 0 ? 1 : -1;
+        ctx.fillStyle = '#ecc09c';
+        ctx.beginPath();
+        ctx.arc(lookDir * 2, -50, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#7c4a27';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Hair & rugged beard
+        ctx.fillStyle = '#3b281c';
+        ctx.beginPath();
+        ctx.arc(lookDir * 1.5, -53, 12.2, Math.PI * 1.05, Math.PI * 1.98);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(lookDir * 4, -46, 9, 0.1 * Math.PI, 0.85 * Math.PI);
+        ctx.fill();
+
+        // Determined Eye & Brow
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(lookDir * 7, -51, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#3b281c';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(lookDir * 4, -55);
+        ctx.lineTo(lookDir * 10, -53);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // 2. Sledgehammer Shaft, Arms & Beveled Steel Head
+        const shoulderX = px;
+        const shoulderY = py + this.hammer.hingeOffsetY;
+        const hx = this.hammer.headX;
+        const hy = this.hammer.headY;
+        const ang = this.hammer.angle;
+
+        ctx.save();
+
+        // Hickory wooden handle
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 7.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(shoulderX - Math.cos(ang) * 14, shoulderY - Math.sin(ang) * 14);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX - Math.cos(ang) * 10, shoulderY - Math.sin(ang) * 10);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+
+        // Climber's muscular arms gripping the shaft
+        const grip1X = shoulderX + Math.cos(ang) * 18;
+        const grip1Y = shoulderY + Math.sin(ang) * 18;
+        const grip2X = shoulderX + Math.cos(ang) * 35;
+        const grip2Y = shoulderY + Math.sin(ang) * 35;
+
+        ctx.strokeStyle = '#eab68a';
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX - 9, shoulderY);
+        ctx.lineTo(grip1X, grip1Y);
+        ctx.moveTo(shoulderX + 9, shoulderY);
+        ctx.lineTo(grip2X, grip2Y);
+        ctx.stroke();
+
+        // Heavy Yosemite Sledgehammer Head
+        ctx.translate(hx, hy);
+        ctx.rotate(ang);
+
+        if (this.hammer.anchored) {
+          ctx.fillStyle =
+            this.hammer.anchorMaterial === 'slide' || this.hammer.anchorMaterial === 'ice'
+              ? 'rgba(56, 189, 248, 0.28)'
+              : 'rgba(251, 191, 36, 0.32)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const headGrad = ctx.createLinearGradient(-11, -22, 11, 22);
+        headGrad.addColorStop(0, '#e2e8f0');
+        headGrad.addColorStop(0.5, '#64748b');
+        headGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.roundRect(-11, -22, 22, 44, 4);
+        ctx.fill();
+
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-11, -22, 22, 44);
+
+        ctx.restore();
+
+        // 3. Heavy Cast-Iron Cauldron with Side Handles
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(this.player.tilt);
+
+        // Side iron loop handles
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-r - 2, -2, 8, Math.PI * 0.5, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(r + 2, -2, 8, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.stroke();
+
+        // Cauldron body
+        const cauldronGrad = ctx.createRadialGradient(-10, -6, 4, 0, 4, r + 4);
+        cauldronGrad.addColorStop(0, '#475569');
+        cauldronGrad.addColorStop(0.55, '#1e293b');
+        cauldronGrad.addColorStop(1, '#090d16');
+
+        ctx.fillStyle = cauldronGrad;
+        ctx.beginPath();
+        ctx.arc(0, 2, r, -0.18 * Math.PI, 1.18 * Math.PI, false);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Thick cast-iron cauldron rim
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.roundRect(-r - 3, -15, (r + 3) * 2, 10, 5);
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      renderParticles(ctx) {
+        for (const p of this.particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      renderWeatherOverlay(ctx, activeWeather) {
+        if (activeWeather === 'clear') return;
+        ctx.save();
+        for (const wp of this.weatherParticles) {
+          if (activeWeather === 'snow') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.beginPath();
+            ctx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (activeWeather === 'wind') {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(wp.x, wp.y);
+            ctx.lineTo(wp.x - 24, wp.y + 3);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      renderCursorReticle(ctx) {
+        if (!this.started || this.won || this.controlModes[this.controlIdx] === 'keyboard') return;
+        ctx.save();
+        ctx.strokeStyle = this.hammer.anchored
+          ? 'rgba(251, 191, 36, 0.75)'
+          : 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(this.pointer.x, this.pointer.y, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      render() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.width, this.height);
+
+        const currentMeters = Math.max(0, (-this.player.y - 34) / PIXELS_PER_METER);
+        const activeWeather = this.getActiveWeather(currentMeters);
+        const zoom = this.zoomLevels[this.zoomIdx];
+
+        this.renderBackground(ctx);
+
+        ctx.save();
+        const shakeX = (Math.random() - 0.5) * this.camera.shake * 2;
+        const shakeY = (Math.random() - 0.5) * this.camera.shake * 2;
+
+        ctx.translate(this.width * 0.5 + shakeX, this.height * 0.55 + shakeY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-this.camera.x, -this.camera.y);
+
+        // Altitude marker lines every 25m on the cliff wall
+        ctx.save();
+        ctx.font = '700 13px JetBrains Mono, monospace';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+        for (let m = 25; m <= 200; m += 25) {
+          const markerY = -m * PIXELS_PER_METER - 34;
+          ctx.fillText(`— ${m}m`, -830, markerY);
+        }
+        ctx.restore();
+
+        this.renderInteractiveProps(ctx);
+        this.renderBlocks(ctx);
+        this.renderPlayerAndHammer(ctx);
+        this.renderParticles(ctx);
+
+        ctx.restore();
+
+        this.renderWeatherOverlay(ctx, activeWeather);
+        this.renderCursorReticle(ctx);
+      }
+
+      loop(now) {
+        const rawDt = (now - this.lastFrameTime) / 1000;
+        this.lastFrameTime = now;
+        const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+        this.stepPhysics(dt);
+        this.render();
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new GettingOverItGame();
+    });
+  </script>
+</body>
+</html>
